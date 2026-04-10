@@ -1,0 +1,4 @@
+anthropic
+streamlit
+supabase
+python-dotenv
