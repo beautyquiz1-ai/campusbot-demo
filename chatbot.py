@@ -10,13 +10,19 @@ SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 claude = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
-UNIVERSITY = "University of Macedonia"
+university = st.query_params.get("university", "University of Macedonia")
+
+st.set_page_config(
+    page_title=f"{university} — Student Assistant",
+    page_icon="🎓",
+    layout="centered"
+)
 
 def search_documents(query):
     response = (
         supabase.table("documents")
         .select("content")
-        .eq("university", UNIVERSITY)
+        .eq("university", university)
         .limit(5)
         .execute()
     )
@@ -31,7 +37,7 @@ def ask_claude(question, context_chunks):
             {
                 "role": "user",
                 "content": (
-                    f"You are a helpful assistant for the {UNIVERSITY}. "
+                    f"You are a helpful assistant for {university}. "
                     f"Use the following information to answer the question. "
                     f"Be concise and friendly.\n\n"
                     f"Context:\n{context}\n\n"
@@ -41,12 +47,6 @@ def ask_claude(question, context_chunks):
         ],
     )
     return message.content[0].text
-
-st.set_page_config(
-    page_title="University of Macedonia — Student Assistant",
-    page_icon="🎓",
-    layout="centered"
-)
 
 st.markdown("""
 <style>
@@ -178,23 +178,24 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
+st.markdown(f"""
 <div class="uni-header">
-    <h1>🎓 University of Macedonia</h1>
+    <h1>🎓 {university}</h1>
     <p>Student Information Assistant</p>
 </div>
 """, unsafe_allow_html=True)
 
-if "messages" not in st.session_state:
+if "university" not in st.session_state or st.session_state.university != university:
+    st.session_state.university = university
     st.session_state.messages = []
 
 st.markdown('<div class="chat-container">', unsafe_allow_html=True)
 
-st.markdown("""
+st.markdown(f"""
 <div class="msg-row bot">
     <div class="avatar bot">🎓</div>
     <div class="welcome-bubble">
-        Hi! I'm your University of Macedonia assistant. Ask me anything about programmes, admissions, fees, or campus life.
+        Hi! I'm your {university} assistant. Ask me anything about programmes, admissions, fees, or campus life.
     </div>
 </div>
 """, unsafe_allow_html=True)
