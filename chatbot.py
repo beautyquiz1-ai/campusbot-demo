@@ -19,14 +19,32 @@ st.set_page_config(
 )
 
 def search_documents(query):
-    response = (
+    # Fetch priority docs first (admissions-specific pages)
+    priority_response = (
+        supabase.table("documents")
+        .select("content")
+        .eq("university", university)
+        .eq("priority", True)
+        .limit(3)
+        .execute()
+    )
+    priority_chunks = [row["content"] for row in priority_response.data]
+
+    # Fetch general docs to fill remaining slots
+    general_response = (
         supabase.table("documents")
         .select("content")
         .eq("university", university)
         .limit(5)
         .execute()
     )
-    return [row["content"] for row in response.data]
+    general_chunks = [
+        row["content"] for row in general_response.data
+        if row["content"] not in priority_chunks
+    ]
+
+    # Priority content first so Claude sees it before general content
+    return priority_chunks + general_chunks[:max(0, 5 - len(priority_chunks))]
 
 def ask_claude(conversation_history, context_chunks):
     context = "\n\n".join(context_chunks)
