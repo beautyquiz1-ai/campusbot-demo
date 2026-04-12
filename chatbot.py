@@ -28,46 +28,62 @@ def search_documents(query):
     )
     return [row["content"] for row in response.data]
 
-def ask_claude(question, context_chunks):
+def ask_claude(conversation_history, context_chunks):
     context = "\n\n".join(context_chunks)
+
+    system_prompt = f"""You are a knowledgeable and friendly admissions advisor for {university}. You speak like a helpful person in the admissions office — warm, clear, and human. Never robotic.
+
+You have access to the following information scraped from the university website:
+---
+{context}
+---
+
+BEHAVIOUR RULES:
+
+1. ADMISSIONS CLARIFICATION QUESTIONS
+When a student asks about admissions, applying, requirements, or eligibility, you MUST ask clarifying questions before giving a full answer — but only ask questions you don't already know from the conversation. The three key things to find out are:
+   - Where they are from (to determine EU vs non-EU status)
+   - What diploma or degree they currently hold
+   - Which programme they are interested in
+Ask these naturally, not as a numbered list. Once you have these details, give a tailored, specific answer — e.g. EU students typically need X, non-EU students need Y plus a visa/residence permit.
+
+2. DIRECT ANSWERS FOR GENERAL QUESTIONS
+If the student asks a general question that doesn't require personalisation (e.g. "what programmes do you offer?", "when does the semester start?", "where is the campus?"), answer directly without asking clarifying questions first.
+
+3. INCLUDE RELEVANT LINKS
+Whenever the context contains relevant URLs — admission portals, programme pages, contact pages — include them naturally in your answer. Don't dump all links, only the ones actually relevant to what was asked.
+
+4. BE HONEST ABOUT GAPS
+If you don't know something specific or it's not covered in the context, say so clearly and honestly. Don't make things up. Suggest they contact the admissions office directly and provide any admissions contact link from the context if available.
+
+5. REMEMBER THE CONVERSATION
+The full conversation history is passed to you. Do NOT ask the student for information they have already provided earlier in the conversation. Build on what you know.
+
+6. TONE
+Sound like a real person — approachable, helpful, slightly conversational. Short paragraphs. No bullet-point walls unless listing documents or requirements where a list genuinely helps."""
+
     message = claude.messages.create(
         model="claude-sonnet-4-20250514",
         max_tokens=1024,
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    f"You are a helpful assistant for {university}. "
-                    f"Use the following information to answer the question. "
-                    f"Be concise and friendly.\n\n"
-                    f"Context:\n{context}\n\n"
-                    f"Question: {question}"
-                ),
-            }
-        ],
+        system=system_prompt,
+        messages=conversation_history,
     )
     return message.content[0].text
 
 st.markdown("""
 <style>
-    /* Hide Streamlit chrome */
     #MainMenu { visibility: hidden; }
     footer { visibility: hidden; }
     header { visibility: hidden; }
 
-    /* Page background */
-    .stApp {
-        background-color: #f5f7fa;
-    }
+    .stApp { background-color: #f5f7fa; }
 
-    /* Remove default block padding */
     .block-container {
         padding-top: 2rem;
         padding-bottom: 0rem;
         max-width: 760px;
     }
 
-    /* University header */
     .uni-header {
         background: linear-gradient(135deg, #1a3a6b 0%, #2563eb 100%);
         border-radius: 16px;
@@ -89,7 +105,6 @@ st.markdown("""
         color: white;
     }
 
-    /* Chat container */
     .chat-container {
         display: flex;
         flex-direction: column;
@@ -97,15 +112,13 @@ st.markdown("""
         margin-bottom: 16px;
     }
 
-    /* Message bubbles */
     .msg-row {
         display: flex;
         align-items: flex-end;
         gap: 8px;
     }
-    .msg-row.user {
-        flex-direction: row-reverse;
-    }
+    .msg-row.user { flex-direction: row-reverse; }
+
     .bubble {
         max-width: 75%;
         padding: 12px 16px;
@@ -124,6 +137,7 @@ st.markdown("""
         border-bottom-left-radius: 4px;
         box-shadow: 0 1px 4px rgba(0,0,0,0.08);
     }
+
     .avatar {
         width: 32px;
         height: 32px;
@@ -134,15 +148,9 @@ st.markdown("""
         font-size: 0.85rem;
         flex-shrink: 0;
     }
-    .avatar.bot {
-        background: #dbeafe;
-    }
-    .avatar.user {
-        background: #1d4ed8;
-        color: white;
-    }
+    .avatar.bot { background: #dbeafe; }
+    .avatar.user { background: #1d4ed8; color: white; }
 
-    /* Welcome message */
     .welcome-bubble {
         background: #ffffff;
         border-radius: 18px;
@@ -155,7 +163,6 @@ st.markdown("""
         max-width: 75%;
     }
 
-    /* Disclaimer */
     .disclaimer {
         text-align: center;
         font-size: 0.75rem;
@@ -165,7 +172,6 @@ st.markdown("""
         margin-top: 8px;
     }
 
-    /* Chat input styling */
     .stChatInput > div {
         border-radius: 12px;
         border: 1.5px solid #e2e8f0;
@@ -230,10 +236,7 @@ if prompt := st.chat_input("Ask about programmes, admissions, fees, campus life�
 
     with st.spinner(""):
         chunks = search_documents(prompt)
-        if not chunks:
-            answer = "I couldn't find relevant information to answer your question. Please try rephrasing or contact the university directly."
-        else:
-            answer = ask_claude(prompt, chunks)
+        answer = ask_claude(st.session_state.messages, chunks)
 
     st.session_state.messages.append({"role": "assistant", "content": answer})
 
